@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff Claim & Petty Cash</title>
+<style>
+  :root {
+    --sky: #7EC8E3;
+    --sky-deep: #3B9AC2;
+    --sky-tint: #E9F6FB;
+    --ink: #1F3A47;
+    --muted: #6B8793;
+    --line: #D4E8F0;
+    --white: #FFFFFF;
+    --ok: #2E9E6B;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: var(--sky-tint);
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .hidden { display: none !important; }
+
+  header {
+    background: var(--white);
+    border-bottom: 1px solid var(--line);
+    padding: 14px 28px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .logo { height: 40px; width: auto; display: block; }
+  .logo-fallback {
+    width: 40px; height: 40px; border-radius: 10px;
+    background: var(--sky); color: var(--white);
+    display: none; align-items: center; justify-content: center; font-weight: 700;
+  }
+  header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+  header .who { margin-left: auto; color: var(--muted); font-size: 14px; }
+
+  nav.tabs {
+    background: var(--white);
+    padding: 0 28px;
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--line);
+  }
+  nav.tabs button {
+    background: none; border: none; cursor: pointer;
+    padding: 14px 16px; font: inherit; color: var(--muted);
+    border-bottom: 3px solid transparent;
+  }
+  nav.tabs button.active { color: var(--sky-deep); border-bottom-color: var(--sky-deep); font-weight: 600; }
+  nav.tabs button:focus-visible { outline: 2px solid var(--sky-deep); outline-offset: -2px; }
+
+  main { padding: 24px 28px; max-width: 600px; }
+
+  /* Wizard progress */
+  .progress { list-style: none; display: flex; gap: 6px; padding: 0; margin: 0 0 16px; }
+  .progress li {
+    flex: 1; text-align: center; font-size: 12px; color: var(--muted);
+    padding: 8px 4px; border-bottom: 3px solid var(--line);
+  }
+  .progress li.done { border-bottom-color: var(--sky); }
+  .progress li.current { color: var(--sky-deep); border-bottom-color: var(--sky-deep); font-weight: 600; }
+
+  .panel { background: var(--white); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+  .panel h2 { font-size: 16px; margin: 0 0 14px; font-weight: 600; }
+
+  label { display: block; font-size: 13px; color: var(--muted); margin: 12px 0 4px; }
+  input, select, textarea {
+    width: 100%; font: inherit; color: var(--ink);
+    padding: 9px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--white);
+  }
+  input[readonly] { background: var(--sky-tint); }
+  input:focus, select:focus { outline: 2px solid var(--sky); border-color: var(--sky-deep); }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 6px; }
+  .check { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ink); font-size: 14px; }
+  .check input { width: auto; }
+  .subblock { margin-top: 14px; padding: 14px; background: var(--sky-tint); border-radius: 10px; }
+  .amt-row { margin-top: 8px; }
+
+  .info {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--sky); color: var(--white);
+    font-size: 11px; font-weight: 700; cursor: help;
+    position: relative; margin-left: 4px; vertical-align: middle;
+  }
+  .info::after {
+    content: attr(data-tip);
+    position: absolute; left: 0; top: 22px; width: 260px; z-index: 5;
+    background: var(--ink); color: var(--white);
+    padding: 8px 10px; border-radius: 6px;
+    font-size: 12px; font-weight: 400; text-transform: none;
+    opacity: 0; pointer-events: none; transition: opacity .15s;
+  }
+  .info:hover::after, .info:focus::after { opacity: 1; }
+
+  .filelist { margin: 10px 0 0; padding-left: 18px; font-size: 14px; }
+
+  canvas.sig {
+    width: 100%; height: 160px; display: block;
+    border: 1px dashed var(--sky-deep); border-radius: 8px; background: var(--white);
+    touch-action: none; cursor: crosshair;
+  }
+  .sig-tools { display: flex; justify-content: flex-end; margin-top: 6px; }
+
+  .flow { list-style: none; padding: 0; margin: 0 0 16px; }
+  .flow li {
+    display: grid; grid-template-columns: 1fr auto; gap: 2px 12px;
+    padding: 12px 0; border-bottom: 1px solid var(--line);
+  }
+  .flow strong { font-weight: 600; }
+  .flow span { grid-column: 1; color: var(--muted); font-size: 13px; }
+  .flow em { grid-column: 2; grid-row: 1; font-style: normal; font-size: 12px; color: var(--muted); }
+  .flow li.done em { color: var(--ok); font-weight: 600; }
+
+  .nav { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
+  .btn {
+    padding: 10px 22px; border: none; border-radius: 8px;
+    background: var(--sky-deep); color: var(--white); font: inherit; font-weight: 600; cursor: pointer;
+  }
+  .btn:hover { background: #2E84A8; }
+  .btn.ghost { background: var(--white); color: var(--sky-deep); border: 1px solid var(--sky); }
+  .btn.ghost:hover { background: var(--sky-tint); }
+  .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .btn.small { padding: 4px 12px; font-size: 13px; }
+
+  .pane { }
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: var(--ink); color: var(--white);
+    padding: 12px 18px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  @media (max-width: 900px) {
+    main { padding: 16px; max-width: none; }
+    header, nav.tabs { padding-left: 16px; padding-right: 16px; }
+    .row, .checks { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <img class="logo" src="logo.png" alt="Company logo" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+  <div class="logo-fallback">L</div>
+  <h1>Staff Claim & Petty Cash</h1>
+  <div class="who">Signed in: Aliff (IT)</div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="active" data-pane="pane-claim" role="tab">Staff Claim</button>
+  <button data-pane="pane-petty" role="tab">Petty Cash</button>
+  <button data-pane="pane-kpi" role="tab">Staff KPI</button>
+</nav>
+
+<!-- ===================== STAFF CLAIM ===================== -->
+<div id="pane-claim" class="pane">
+  <main>
+    <div id="wiz-claim">
+      <ol class="progress">
+        <li>Header</li><li>Receipts</li><li>Details</li><li>Sign</li><li>Approval</li>
+      </ol>
+
+      <form id="form-claim" novalidate>
+        <!-- Step 1: header -->
+        <div class="step panel" data-step="1">
+          <h2>Claim header</h2>
+          <label for="c-project1">Project / Department</label>
+          <select id="c-project1"></select>
+
+          <label>Name of claimant</label>
+          <input type="text" readonly value="Aliff">
+
+          <label>Position of claimant</label>
+          <input type="text" readonly value="IT Executive">
+
+          <label for="c-month">Claim month</label>
+          <input type="month" id="c-month">
+
+          <label>Submission date</label>
+          <input type="text" id="c-submit" readonly>
+        </div>
+
+        <!-- Step 2: receipts -->
+        <div class="step panel hidden" data-step="2">
+          <h2>Upload receipts</h2>
+          <p class="hint">Take a photo with the camera or choose files. You can upload more than one.</p>
+          <input type="file" id="c-files" accept="image/*,application/pdf" capture="environment" multiple>
+          <ul class="filelist" id="c-filelist"></ul>
+        </div>
+
+        <!-- Step 3: details -->
+        <div class="step panel hidden" data-step="3">
+          <h2>Claim details</h2>
+          <div class="row">
+            <div>
+              <label for="c-date">Date</label>
+              <input type="date" id="c-date">
+            </div>
+            <div>
+              <label for="c-rno">Receipt / Document no.</label>
+              <input type="text" id="c-rno" placeholder="Enter text">
+            </div>
+          </div>
+
+          <label for="c-project3">Project</label>
+          <select id="c-project3"></select>
+
+          <label for="c-desc">Description
+            <span class="info" tabindex="0" data-tip="ENTER DESCRIPTION / BILLER / PURPOSE / LOCATION OF CLAIM">i</span>
+          </label>
+          <input type="text" id="c-desc" placeholder="Enter text">
+
+          <label>Claim type (select all that apply)</label>
+          <div class="checks">
+            <label class="check"><input type="checkbox" name="ctype" value="Travelling"> Travelling</label>
+            <label class="check"><input type="checkbox" name="ctype" value="Accommodation"> Accommodation</label>
+            <label class="check"><input type="checkbox" name="ctype" value="Petrol"> Petrol</label>
+            <label class="check"><input type="checkbox" name="ctype" value="Parking & Toll"> Parking & Toll</label>
+            <label class="check"><input type="checkbox" name="ctype" value="Staff Amenity"> Staff Amenity</label>
+            <label class="check"><input type="checkbox" name="ctype" value="Others"> Others</label>
+          </div>
+
+          <!-- Travelling sub-fields -->
+          <div id="c-travel" class="subblock hidden">
+            <label for="t-plate">Vehicle plate number</label>
+            <input type="text" id="t-plate" placeholder="e.g. ABC 1234">
+
+            <div class="row">
+              <div>
+                <label for="t-vehicle">Vehicle</label>
+                <select id="t-vehicle">
+                  <option value="car">Car</option>
+                  <option value="motor">Motorcycle</option>
+                </select>
+              </div>
+              <div>
+                <label for="t-direction">Direction</label>
+                <select id="t-direction">
+                  <option value="1">One way</option>
+                  <option value="2">Go and back office</option>
+                </select>
+              </div>
+            </div>
+
+            <label for="t-mode">Travel type</label>
+            <select id="t-mode">
+              <option value="fixed">Fixed</option>
+              <option value="distance">Distance</option>
+            </select>
+
+            <div id="t-fixed">
+              <label for="t-site">Location</label>
+              <select id="t-site"></select>
+            </div>
+
+            <div id="t-route" class="hidden">
+              <label for="t-from">Start location</label>
+              <input type="text" id="t-from" placeholder="e.g. HQ">
+              <label for="t-to">End location</label>
+              <input type="text" id="t-to" placeholder="e.g. Site 157 HTAA">
+              <div class="hint">Distance will come from the map later.</div>
+            </div>
+          </div>
+
+          <!-- Amounts for other claim types (default 0) -->
+          <div class="amt-row hidden" data-for="Accommodation">
+            <label for="a-accom">Accommodation amount (RM)</label>
+            <input type="number" id="a-accom" min="0" step="0.01" value="0">
+            <div class="hint">Checked against base (0 for now).</div>
+          </div>
+          <div class="amt-row hidden" data-for="Petrol">
+            <label for="a-petrol">Petrol amount (RM)</label>
+            <input type="number" id="a-petrol" min="0" step="0.01" value="0">
+            <div class="hint">Checked against base (0 for now).</div>
+          </div>
+          <div class="amt-row hidden" data-for="Parking & Toll">
+            <label for="a-parking">Parking & Toll amount (RM)</label>
+            <input type="number" id="a-parking" min="0" step="0.01" value="0">
+          </div>
+          <div class="amt-row hidden" data-for="Staff Amenity">
+            <label for="a-amenity">Staff Amenity amount (RM)</label>
+            <input type="number" id="a-amenity" min="0" step="0.01" value="0">
+          </div>
+          <div class="amt-row hidden" data-for="Others">
+            <label for="a-others">Others amount (RM)</label>
+            <input type="number" id="a-others" min="0" step="0.01" value="0">
+          </div>
+        </div>
+
+        <!-- Step 4: prepared by -->
+        <div class="step panel hidden" data-step="4">
+          <h2>Document prepared by</h2>
+          <label>Name</label>
+          <input type="text" readonly value="Aliff">
+
+          <label>Signature</label>
+          <canvas class="sig" id="c-sig" width="600" height="180"></canvas>
+          <div class="sig-tools"><button type="button" class="btn ghost small" id="c-sig-clear">Clear</button></div>
+
+          <label>Date</label>
+          <input type="text" id="c-sigdate" readonly>
+        </div>
+      </form>
+
+      <!-- Step 5: approval status (display only, routing is done by the backend through Lark Approval) -->
+      <div class="step panel hidden" data-step="5">
+        <h2>Approval status</h2>
+        <ol class="flow" id="c-flow"></ol>
+        <div class="nav">
+          <span></span>
+          <button type="button" class="btn ghost" data-new>New claim</button>
+        </div>
+      </div>
+
+      <div class="nav">
+        <button type="button" class="btn ghost" data-back>Back</button>
+        <button type="button" class="btn" data-next>Next</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===================== PETTY CASH ===================== -->
+<div id="pane-petty" class="pane hidden">
+  <main>
+    <div id="wiz-petty">
+      <ol class="progress">
+        <li>Header</li><li>Receipts</li><li>Details</li><li>Sign</li><li>Approval</li>
+      </ol>
+
+      <form id="form-petty" novalidate>
+        <!-- Step 1: header -->
+        <div class="step panel" data-step="1">
+          <h2>Claim header</h2>
+          <label for="p-project1">Project / Department</label>
+          <select id="p-project1"></select>
+
+          <label>Name of claimant</label>
+          <input type="text" readonly value="Aliff">
+
+          <label>Position of claimant</label>
+          <input type="text" readonly value="IT Executive">
+
+          <label for="p-month">Claim month</label>
+          <input type="month" id="p-month">
+
+          <label>Submission date</label>
+          <input type="text" id="p-submit" readonly>
+        </div>
+
+        <!-- Step 2: receipts -->
+        <div class="step panel hidden" data-step="2">
+          <h2>Upload receipts</h2>
+          <p class="hint">Take a photo with the camera or choose files. You can upload more than one.</p>
+          <input type="file" id="p-files" accept="image/*,application/pdf" capture="environment" multiple>
+          <ul class="filelist" id="p-filelist"></ul>
+        </div>
+
+        <!-- Step 3: details -->
+        <div class="step panel hidden" data-step="3">
+          <h2>Petty cash details</h2>
+          <div class="row">
+            <div>
+              <label for="p-date">Date</label>
+              <input type="date" id="p-date">
+            </div>
+            <div>
+              <label for="p-rno">Receipt / Document / Invoice no.</label>
+              <input type="text" id="p-rno" placeholder="Enter text">
+            </div>
+          </div>
+
+          <label for="p-desc">Description
+            <span class="info" tabindex="0" data-tip="NAME OF BILLER / DOCUMENT / INVOICE">i</span>
+          </label>
+          <input type="text" id="p-desc" placeholder="Enter text">
+
+          <label for="p-purpose">Purpose
+            <span class="info" tabindex="0" data-tip="BACK CHARGES TO BE STATED, IF ANY">i</span>
+          </label>
+          <input type="text" id="p-purpose" placeholder="Enter text">
+
+          <label for="p-amount">Amount (RM)</label>
+          <input type="number" id="p-amount" min="0" step="0.01" value="0">
+        </div>
+
+        <!-- Step 4: prepared by -->
+        <div class="step panel hidden" data-step="4">
+          <h2>Document prepared by</h2>
+          <label>Name</label>
+          <input type="text" readonly value="Aliff">
+
+          <label>Signature</label>
+          <canvas class="sig" id="p-sig" width="600" height="180"></canvas>
+          <div class="sig-tools"><button type="button" class="btn ghost small" id="p-sig-clear">Clear</button></div>
+
+          <label>Date</label>
+          <input type="text" id="p-sigdate" readonly>
+        </div>
+      </form>
+
+      <!-- Step 5: approval status -->
+      <div class="step panel hidden" data-step="5">
+        <h2>Approval status</h2>
+        <ol class="flow" id="p-flow"></ol>
+        <div class="nav">
+          <span></span>
+          <button type="button" class="btn ghost" data-new>New claim</button>
+        </div>
+      </div>
+
+      <div class="nav">
+        <button type="button" class="btn ghost" data-back>Back</button>
+        <button type="button" class="btn" data-next>Next</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- ===================== STAFF KPI (empty for now) ===================== -->
+<div id="pane-kpi" class="pane hidden"></div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* Data will be sent to the backend via fetch() once the backend is ready.
+   Approval routing is done by the backend through Lark Approval.
+   This page only displays the steps. */
+
+const $ = (id) => document.getElementById(id);
+const toast = (msg) => { const t = $("toast"); t.textContent = msg; t.classList.add("show"); setTimeout(() => t.classList.remove("show"), 2200); };
+
+const PROJECTS = ["HQ", "Site 157 HTAA", "Site 162 KK2", "Site 163 KK3", "Site 168 IPD"];
+const TRAVEL_SITES = ["Site 157 HTAA", "Site 162 KK2", "Site 163 KK3", "Site 168 IPD"];
+const FLOW = [
+  ["Prepared by", "Aliff"],
+  ["Verified by HOD", "Department HOD / Direct HOD"],
+  ["Checked by Accounts", "Accounts"],
+  ["Verified by Accounts HOD", "Ms. Leong / Mr. Cheng"],
+  ["Approved by", "Datuk Jason"]
+];
+
+function fill(sel, list) {
+  sel.innerHTML = `<option value="">-- Select --</option>` + list.map(x => `<option>${x}</option>`).join("");
+}
+fill($("c-project1"), PROJECTS);
+fill($("c-project3"), PROJECTS);
+fill($("p-project1"), PROJECTS);
+fill($("t-site"), TRAVEL_SITES);
+
+/* ---------- TABS ---------- */
+document.querySelectorAll("nav.tabs button").forEach(btn => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("nav.tabs button").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    document.querySelectorAll(".pane").forEach(p => p.classList.toggle("hidden", p.id !== btn.dataset.pane));
+  });
+});
+
+/* ---------- DATES ---------- */
+function todayLabel() {
+  const d = new Date(), p = n => String(n).padStart(2, "0");
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+}
+function setAutoDates(prefix) {
+  $(prefix + "-submit").value = todayLabel();
+  $(prefix + "-sigdate").value = todayLabel();
+}
+
+/* ---------- FILE LISTS ---------- */
+function listFiles(input, list) {
+  list.innerHTML = Array.from(input.files).map(f => `<li>${f.name}</li>`).join("");
+}
+$("c-files").addEventListener("change", () => listFiles($("c-files"), $("c-filelist")));
+$("p-files").addEventListener("change", () => listFiles($("p-files"), $("p-filelist")));
+
+/* ---------- SIGNATURE PAD ---------- */
+function makePad(canvas) {
+  const ctx = canvas.getContext("2d");
+  let drawing = false, has = false;
+  const pos = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (canvas.width / r.width),
+      y: (e.clientY - r.top) * (canvas.height / r.height)
+    };
+  };
+  ctx.lineWidth = 2; ctx.lineCap = "round"; ctx.strokeStyle = "#1F3A47";
+  canvas.addEventListener("pointerdown", (e) => {
+    drawing = true; has = true;
+    const p = pos(e); ctx.beginPath(); ctx.moveTo(p.x, p.y);
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drawing) return;
+    const p = pos(e); ctx.lineTo(p.x, p.y); ctx.stroke();
+  });
+  ["pointerup", "pointercancel"].forEach(ev => canvas.addEventListener(ev, () => drawing = false));
+  return {
+    isEmpty: () => !has,
+    clear: () => { ctx.clearRect(0, 0, canvas.width, canvas.height); has = false; }
+  };
+}
+const claimPad = makePad($("c-sig"));
+const pettyPad = makePad($("p-sig"));
+$("c-sig-clear").addEventListener("click", () => claimPad.clear());
+$("p-sig-clear").addEventListener("click", () => pettyPad.clear());
+
+/* ---------- STAFF CLAIM: show fields by claim type ---------- */
+function checkedTypes() {
+  return Array.from(document.querySelectorAll('#form-claim input[name="ctype"]:checked')).map(c => c.value);
+}
+function updateClaimTypes() {
+  const picked = checkedTypes();
+  $("c-travel").classList.toggle("hidden", !picked.includes("Travelling"));
+  document.querySelectorAll("#form-claim [data-for]").forEach(el => {
+    el.classList.toggle("hidden", !picked.includes(el.dataset.for));
+  });
+}
+function updateTravelMode() {
+  const distance = $("t-mode").value === "distance";
+  $("t-route").classList.toggle("hidden", !distance);
+  $("t-fixed").classList.toggle("hidden", distance);
+}
+document.querySelectorAll('#form-claim input[name="ctype"]').forEach(c => c.addEventListener("change", updateClaimTypes));
+$("t-mode").addEventListener("change", updateTravelMode);
+
+/* ---------- VALIDATION ---------- */
+function validateClaim(step) {
+  if (step === 1) {
+    if (!$("c-project1").value) return "Please select a Project / Department.";
+    if (!$("c-month").value) return "Please select the claim month.";
+  }
+  if (step === 2) {
+    if (!$("c-files").files.length) return "Please upload at least one receipt.";
+  }
+  if (step === 3) {
+    if (!$("c-date").value) return "Please enter the date.";
+    if (!$("c-rno").value.trim()) return "Please enter the receipt / document no.";
+    if (!$("c-project3").value) return "Please select a project.";
+    if (!$("c-desc").value.trim()) return "Please enter a description.";
+    const picked = checkedTypes();
+    if (!picked.length) return "Please select at least one claim type.";
+    if (picked.includes("Travelling")) {
+      if (!$("t-plate").value.trim()) return "Please enter the vehicle plate number.";
+      if ($("t-mode").value === "distance" && (!$("t-from").value.trim() || !$("t-to").value.trim())) {
+        return "Please enter the start and end location.";
+      }
+    }
+  }
+  if (step === 4) {
+    if (claimPad.isEmpty()) return "Please sign before submitting.";
+  }
+  return null;
+}
+function validatePetty(step) {
+  if (step === 1) {
+    if (!$("p-project1").value) return "Please select a Project / Department.";
+    if (!$("p-month").value) return "Please select the claim month.";
+  }
+  if (step === 2) {
+    if (!$("p-files").files.length) return "Please upload at least one receipt.";
+  }
+  if (step === 3) {
+    if (!$("p-date").value) return "Please enter the date.";
+    if (!$("p-rno").value.trim()) return "Please enter the receipt / document / invoice no.";
+    if (!$("p-desc").value.trim()) return "Please enter the description.";
+    if (!(parseFloat($("p-amount").value) > 0)) return "Amount must be more than 0.";
+  }
+  if (step === 4) {
+    if (pettyPad.isEmpty()) return "Please sign before submitting.";
+  }
+  return null;
+}
+
+/* ---------- WIZARD ---------- */
+function initWizard(cfg) {
+  const root = $(cfg.id);
+  const steps = root.querySelectorAll(".step");
+  const dots = root.querySelectorAll(".progress li");
+  const navs = root.querySelectorAll(":scope > .nav");
+  const back = root.querySelector("[data-back]");
+  const next = root.querySelector("[data-next]");
+  let cur = 1;
+
+  function show(n) {
+    cur = n;
+    steps.forEach(s => s.classList.toggle("hidden", Number(s.dataset.step) !== n));
+    dots.forEach((d, i) => {
+      d.classList.toggle("done", i + 1 < n);
+      d.classList.toggle("current", i + 1 === n);
+    });
+    navs.forEach(nv => nv.classList.toggle("hidden", n === 5));
+    back.classList.toggle("hidden", n === 1);
+    next.textContent = n === 4 ? "Submit" : "Next";
+    if (n === 5) cfg.onSubmitted();
+  }
+
+  next.addEventListener("click", () => {
+    const err = cfg.validate(cur);
+    if (err) return toast(err);
+    if (cur === 4) {
+      toast("Submitted for approval");
+      show(5);
+    } else {
+      show(cur + 1);
+    }
+  });
+  back.addEventListener("click", () => show(cur - 1));
+  root.querySelector("[data-new]").addEventListener("click", () => {
+    cfg.reset();
+    show(1);
+  });
+
+  show(1);
+  return { show };
+}
+
+function renderFlow(id) {
+  $(id).innerHTML = FLOW.map((s, i) => `
+    <li class="${i === 0 ? "done" : ""}">
+      <strong>${s[0]}</strong>
+      <span>${s[1]}</span>
+      <em>${i === 0 ? "Done" : "Pending"}</em>
+    </li>`).join("");
+}
+
+/* ---------- STAFF CLAIM WIZARD ---------- */
+initWizard({
+  id: "wiz-claim",
+  validate: validateClaim,
+  onSubmitted: () => renderFlow("c-flow"),
+  reset: () => {
+    $("form-claim").reset();
+    $("c-filelist").innerHTML = "";
+    claimPad.clear();
+    setAutoDates("c");
+    updateClaimTypes();
+    updateTravelMode();
+  }
+});
+
+/* ---------- PETTY CASH WIZARD ---------- */
+initWizard({
+  id: "wiz-petty",
+  validate: validatePetty,
+  onSubmitted: () => renderFlow("p-flow"),
+  reset: () => {
+    $("form-petty").reset();
+    $("p-filelist").innerHTML = "";
+    pettyPad.clear();
+    setAutoDates("p");
+  }
+});
+
+/* ---------- INITIAL STATE ---------- */
+setAutoDates("c");
+setAutoDates("p");
+updateClaimTypes();
+updateTravelMode();
+</script>
+</body>
+</html>
